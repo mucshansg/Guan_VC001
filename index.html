@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 语音朗读器 - Qwen TTS</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 2em;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 0.9em;
+        }
+
+        .settings-section {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+
+        .settings-section h3 {
+            color: #333;
+            margin-bottom: 15px;
+            font-size: 1.1em;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            color: #555;
+            font-weight: 500;
+        }
+
+        .form-group input,
+        .form-group select {
+            width: 100%;
+            padding: 10px 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+
+        .form-group input:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .text-input-section {
+            margin-bottom: 20px;
+        }
+
+        textarea {
+            width: 100%;
+            height: 300px;
+            padding: 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 16px;
+            line-height: 1.6;
+            resize: vertical;
+            transition: border-color 0.3s;
+            font-family: inherit;
+        }
+
+        textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .char-count {
+            text-align: right;
+            color: #888;
+            font-size: 0.85em;
+            margin-top: 5px;
+        }
+
+        .controls {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        button {
+            padding: 15px 40px;
+            font-size: 16px;
+            font-weight: 600;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .btn-play {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-play:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-stop {
+            background: #ff6b6b;
+            color: white;
+        }
+
+        .btn-stop:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(255, 107, 107, 0.4);
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .status-bar {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 10px;
+            text-align: center;
+            font-weight: 500;
+            display: none;
+        }
+
+        .status-bar.info {
+            background: #e3f2fd;
+            color: #1976d2;
+            display: block;
+        }
+
+        .status-bar.success {
+            background: #e8f5e9;
+            color: #388e3c;
+            display: block;
+        }
+
+        .status-bar.error {
+            background: #ffebee;
+            color: #d32f2f;
+            display: block;
+        }
+
+        .status-bar.playing {
+            background: #fff3e0;
+            color: #f57c00;
+            display: block;
+        }
+
+        .audio-player {
+            margin-top: 20px;
+            width: 100%;
+            display: none;
+        }
+
+        .audio-player.visible {
+            display: block;
+        }
+
+        audio {
+            width: 100%;
+            border-radius: 10px;
+        }
+
+        .loading-spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #ffffff;
+            border-radius: 50%;
+            border-top-color: transparent;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .tips {
+            margin-top: 30px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            font-size: 0.9em;
+            color: #666;
+        }
+
+        .tips h4 {
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .tips ul {
+            padding-left: 20px;
+        }
+
+        .tips li {
+            margin-bottom: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎙️ AI 语音朗读器</h1>
+        <p class="subtitle">基于 Qwen-TTS 的真人 AI 阅读</p>
+
+        <div class="settings-section">
+            <h3>⚙️ API 设置</h3>
+            <div class="form-group">
+                <label for="apiKey">API Key (阿里云 DashScope)</label>
+                <input type="password" id="apiKey" placeholder="请输入您的 API Key">
+            </div>
+            <div class="form-group">
+                <label for="voice">选择声音</label>
+                <select id="voice">
+                    <option value="longxiaochun">龙小淳 (温暖女声)</option>
+                    <option value="longxiaobei">龙小北 (沉稳男声)</option>
+                    <option value="longxiaomeng">龙小梦 (可爱童声)</option>
+                    <option value="longxiaoxiao">龙小晓 (知性女声)</option>
+                    <option value="longxiaoyu">龙小语 (温柔女声)</option>
+                    <option value="longxiaokang">龙小康 (活力男声)</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="text-input-section">
+            <div class="form-group">
+                <label for="textInput">输入文本</label>
+                <textarea id="textInput" placeholder="请输入要朗读的文本内容..."></textarea>
+                <div class="char-count"><span id="charCount">0</span> / 5000 字</div>
+            </div>
+        </div>
+
+        <div class="controls">
+            <button id="playBtn" class="btn-play" onclick="playText()">
+                <span>▶️ 一键播放</span>
+            </button>
+            <button id="stopBtn" class="btn-stop" onclick="stopPlayback()" disabled>
+                <span>⏹️ 停止</span>
+            </button>
+        </div>
+
+        <div id="statusBar" class="status-bar"></div>
+
+        <div id="audioPlayer" class="audio-player">
+            <audio id="audioElement" controls></audio>
+        </div>
+
+        <div class="tips">
+            <h4>💡 使用提示</h4>
+            <ul>
+                <li>需要阿里云 DashScope API Key，可在 <a href="https://dashscope.console.aliyun.com/" target="_blank">阿里云控制台</a> 获取</li>
+                <li>支持最长 5000 字的文本输入</li>
+                <li>Qwen-TTS 提供自然流畅的真人语音效果</li>
+                <li>API Key 仅存储在本地，不会上传到任何服务器</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        let isPlaying = false;
+        let currentAudioUrl = null;
+
+        // 字符计数
+        const textInput = document.getElementById('textInput');
+        const charCount = document.getElementById('charCount');
+        
+        textInput.addEventListener('input', function() {
+            const count = this.value.length;
+            charCount.textContent = count;
+            if (count > 5000) {
+                charCount.style.color = '#d32f2f';
+            } else {
+                charCount.style.color = '#888';
+            }
+        });
+
+        // 从本地存储加载 API Key
+        window.addEventListener('load', function() {
+            const savedApiKey = localStorage.getItem('qwen_api_key');
+            if (savedApiKey) {
+                document.getElementById('apiKey').value = savedApiKey;
+            }
+        });
+
+        function showStatus(message, type) {
+            const statusBar = document.getElementById('statusBar');
+            statusBar.textContent = message;
+            statusBar.className = 'status-bar ' + type;
+        }
+
+        function hideStatus() {
+            const statusBar = document.getElementById('statusBar');
+            statusBar.className = 'status-bar';
+        }
+
+        async function playText() {
+            const apiKey = document.getElementById('apiKey').value.trim();
+            const text = document.getElementById('textInput').value.trim();
+            const voice = document.getElementById('voice').value;
+
+            // 验证输入
+            if (!apiKey) {
+                showStatus('❌ 请输入 API Key', 'error');
+                return;
+            }
+
+            if (!text) {
+                showStatus('❌ 请输入要朗读的文本', 'error');
+                return;
+            }
+
+            if (text.length > 5000) {
+                showStatus('❌ 文本长度不能超过 5000 字', 'error');
+                return;
+            }
+
+            // 保存 API Key 到本地存储
+            localStorage.setItem('qwen_api_key', apiKey);
+
+            // 更新按钮状态
+            isPlaying = true;
+            updateButtonState();
+            showStatus('🔄 正在生成语音，请稍候...', 'info');
+
+            try {
+                // 调用 Qwen-TTS API
+                const response = await fetch('https://dashscope.aliyuncs.com/api/v1/services/audio/text-to-speech/generation', {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${apiKey}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        model: 'cosyvoice-v2',
+                        input: {
+                            text: text
+                        },
+                        parameters: {
+                            voice: voice,
+                            format: 'mp3',
+                            sample_rate: 22050,
+                            rate: 1.0,
+                            pitch: 1.0,
+                            volume: 1.0
+                        }
+                    })
+                });
+
+                if (!response.ok) {
+                    const errorData = await response.json().catch(() => ({}));
+                    throw new Error(errorData.message || `API 请求失败：${response.status}`);
+                }
+
+                // 获取音频数据
+                const audioBlob = await response.blob();
+                currentAudioUrl = URL.createObjectURL(audioBlob);
+
+                // 设置音频播放器
+                const audioElement = document.getElementById('audioElement');
+                const audioPlayer = document.getElementById('audioPlayer');
+                
+                audioElement.src = currentAudioUrl;
+                audioPlayer.classList.add('visible');
+                
+                // 自动播放
+                await audioElement.play();
+
+                showStatus('✅ 正在播放...', 'playing');
+
+                // 监听播放结束
+                audioElement.onended = function() {
+                    isPlaying = false;
+                    updateButtonState();
+                    showStatus('✅ 播放完成', 'success');
+                };
+
+                audioElement.onerror = function() {
+                    isPlaying = false;
+                    updateButtonState();
+                    showStatus('❌ 播放出错', 'error');
+                };
+
+            } catch (error) {
+                console.error('TTS Error:', error);
+                showStatus(`❌ 错误：${error.message}`, 'error');
+                isPlaying = false;
+                updateButtonState();
+            }
+        }
+
+        function stopPlayback() {
+            const audioElement = document.getElementById('audioElement');
+            audioElement.pause();
+            audioElement.currentTime = 0;
+            
+            isPlaying = false;
+            updateButtonState();
+            showStatus('⏹️ 已停止播放', 'info');
+        }
+
+        function updateButtonState() {
+            const playBtn = document.getElementById('playBtn');
+            const stopBtn = document.getElementById('stopBtn');
+
+            playBtn.disabled = isPlaying;
+            stopBtn.disabled = !isPlaying;
+
+            if (isPlaying) {
+                playBtn.innerHTML = '<span class="loading-spinner"></span> 播放中...';
+            } else {
+                playBtn.innerHTML = '<span>▶️ 一键播放</span>';
+            }
+        }
+    </script>
+</body>
+</html>
